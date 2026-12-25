@@ -1,0 +1,305 @@
+
+* {
+  box-sizing: border-box;
+}
+
+:root {
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #f4f4f5;
+  background: #08090c;
+  font-synthesis: none;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background: #08090c;
+}
+
+button {
+  font: inherit;
+}
+
+.app {
+  max-width: 480px;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 20px 20px 105px;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 30%, #17191f 0%, #08090c 60%);
+}
+
+.topbar,
+.stats,
+.stat,
+.section-heading,
+.case-info,
+.watch-row,
+.bottom-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.topbar {
+  margin-bottom: 27px;
+}
+
+.logo {
+  font-size: 25px;
+  font-weight: 900;
+  letter-spacing: 5px;
+}
+
+.logo span {
+  color: #c9a96e;
+}
+
+.profile {
+  width: 42px;
+  height: 42px;
+  border: 1px solid #292a30;
+  border-radius: 15px;
+  color: white;
+  background: #15161b;
+}
+
+.stats {
+  gap: 12px;
+  margin-bottom: 42px;
+}
+
+.stat {
+  flex: 1;
+  gap: 9px;
+  padding: 13px;
+  border: 1px solid #27282e;
+  border-radius: 15px;
+  background: #121318;
+}
+
+.stat strong {
+  display: block;
+  font-size: 15px;
+}
+
+.stat small {
+  display: block;
+  margin-top: 3px;
+  color: #777983;
+  font-size: 9px;
+  letter-spacing: 1.2px;
+}
+
+.eyebrow,
+.section-heading small {
+  color: #b99b66;
+  font-size: 9px;
+  letter-spacing: 2px;
+  font-weight: 700;
+}
+
+h1 {
+  margin: 16px 0 10px;
+  font-size: 39px;
+  line-height: 1.13;
+  letter-spacing: -1.7px;
+}
+
+.subtitle {
+  color: #85858e;
+  font-size: 13px;
+}
+
+.case {
+  position: relative;
+  display: flex;
+  min-height: 250px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  margin: 30px 0 20px;
+  overflow: hidden;
+  border: 1px solid #37312a;
+  border-radius: 23px;
+  background:
+    linear-gradient(145deg, #24211d, #111216 65%);
+}
+
+.case-glow {
+  position: absolute;
+  width: 220px;
+  height: 220px;
+  border-radius: 50%;
+  background: #c49a55;
+  filter: blur(100px);
+  opacity: 0.18;
+}
+
+.case-icon {
+  z-index: 1;
+  display: grid;
+  width: 100px;
+  height: 100px;
+  place-items: center;
+  border: 1px solid #a68b60;
+  border-radius: 27px;
+  color: #d7b87d;
+  background: linear-gradient(145deg, #383027, #171512);
+  box-shadow: 0 0 55px #b58a4930;
+  font-size: 52px;
+  font-weight: 900;
+}
+
+.case-label {
+  margin-top: 18px;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 5px;
+}
+
+.case-description {
+  margin-top: 7px;
+  color: #8d8170;
+  font-size: 9px;
+  letter-spacing: 2px;
+}
+
+.case-info {
+  margin: 23px 0;
+}
+
+.case-info strong,
+.watch-details strong {
+  display: block;
+  font-size: 13px;
+}
+
+.case-info small,
+.watch-details small {
+  display: block;
+  margin-top: 5px;
+  color: #777983;
+  font-size: 10px;
+}
+
+.case-info > span {
+  color: #e9c36d;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.open-button {
+  width: 100%;
+  min-height: 54px;
+  border: 0;
+  border-radius: 15px;
+  color: #17130e;
+  background: linear-gradient(100deg, #c8a46b, #ebd09a);
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 2px;
+  cursor: pointer;
+}
+
+.open-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.energy-note {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  margin-top: 15px;
+  color: #777983;
+  font-size: 10px;
+}
+
+.preview {
+  margin-top: 43px;
+}
+
+.section-heading {
+  margin-bottom: 18px;
+}
+
+.section-heading h2 {
+  margin: 7px 0 0;
+  font-size: 20px;
+}
+
+.watch-list {
+  display: grid;
+  gap: 10px;
+}
+
+.watch-row {
+  min-height: 72px;
+  padding: 11px;
+  border: 1px solid #26272d;
+  border-radius: 15px;
+  background: #121318;
+  gap: 12px;
+}
+
+.watch-placeholder {
+  display: grid;
+  width: 45px;
+  height: 45px;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 12px;
+  background: #24232a;
+  font-size: 24px;
+}
+
+.watch-details {
+  flex: 1;
+}
+
+.watch-price {
+  font-size: 12px;
+  color: #d8c29a;
+}
+
+.bottom-nav {
+  position: fixed;
+  z-index: 5;
+  bottom: 0;
+  left: 50%;
+  width: min(100%, 480px);
+  min-height: 76px;
+  padding: 10px 24px calc(10px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  border-top: 1px solid #292a30;
+  background: #101116f5;
+  backdrop-filter: blur(18px);
+}
+
+.nav-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  color: #777983;
+  font-size: 10px;
+}
+
+.nav-item.active {
+  color: #d7b77d;
+}
+
+@media (max-width: 360px) {
+  h1 {
+    font-size: 34px;
+  }
+
+  .app {
+    padding-right: 15px;
+    padding-left: 15px;
+  }
+}

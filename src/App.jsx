@@ -9,6 +9,8 @@ import {
   Plus
 } from 'lucide-react';
 
+const API_URL = 'https://meticulous-illumination-production-71ca8854.up.railway.app';
+
 const watches = [
   {
     name: 'Rolex Submariner',

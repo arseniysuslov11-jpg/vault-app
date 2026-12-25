@@ -1,5 +1,5 @@
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Zap,
   User,
@@ -36,19 +36,75 @@ const watches = [
 ];
 
 export default function App() {
+  const [player, setPlayer] = useState(null);
   const [energy, setEnergy] = useState(50);
-  const [balance] = useState(0);
+  const [balance, setBalance] = useState(0);
   const [opening, setOpening] = useState(false);
+  const [authStatus, setAuthStatus] = useState('loading');
+  const [authError, setAuthError] = useState('');
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function authenticate() {
+      const tg = window.Telegram?.WebApp;
+
+      if (!tg || !tg.initData) {
+        setAuthStatus('error');
+        setAuthError('Открой VAULT через Telegram.');
+        return;
+      }
+
+      try {
+        tg.ready();
+        tg.expand();
+
+        const response = await fetch(`${API_URL}/api/auth/telegram`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            initData: tg.initData
+          })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok || !result.ok || !result.player) {
+          throw new Error(result.error || 'Не удалось войти в игру.');
+        }
+
+        if (cancelled) return;
+
+        setPlayer(result.player);
+        setEnergy(Number(result.player.energy ?? 50));
+        setBalance(Number(result.player.balance ?? 0));
+        setAuthStatus('success');
+      } catch (error) {
+        if (cancelled) return;
+
+        setAuthError(error.message || 'Ошибка соединения с сервером.');
+        setAuthStatus('error');
+      }
+    }
+
+    authenticate();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   function openCase() {
-    if (energy < 1 || opening) return;
+    if (energy < 1 || opening || authStatus !== 'success') return;
 
     setEnergy(value => value - 1);
     setOpening(true);
 
     setTimeout(() => {
       setOpening(false);
-      alert('Кейс открыт! Скоро здесь появится система выпадения часов.');
+      alert('Это пока демонстрационное открытие. Настоящую систему выпадения подключим следующим этапом.');
     }, 1200);
   }
 
@@ -56,10 +112,29 @@ export default function App() {
     <main className="app">
       <header className="topbar">
         <div className="logo">VAULT<span>.</span></div>
-        <button className="profile">
+        <button className="profile" title="Профиль">
           <User size={19} />
         </button>
       </header>
+
+      {authStatus === 'loading' && (
+        <div className="energy-note">
+          Подключаем твой игровой профиль...
+        </div>
+      )}
+
+      {authStatus === 'error' && (
+        <div className="energy-note">
+          {authError}
+        </div>
+      )}
+
+      {authStatus === 'success' && (
+        <div className="energy-note">
+          Игрок: {player.first_name || 'Коллекционер'}
+          {' · '}Уровень {player.level}
+        </div>
+      )}
 
       <section className="stats">
         <div className="stat">
@@ -102,9 +177,13 @@ export default function App() {
         <button
           className="open-button"
           onClick={openCase}
-          disabled={energy < 1 || opening}
+          disabled={energy < 1 || opening || authStatus !== 'success'}
         >
-          {opening ? 'ОТКРЫВАЕМ...' : 'ОТКРЫТЬ КЕЙС'}
+          {authStatus === 'loading'
+            ? 'ЗАГРУЗКА...'
+            : opening
+              ? 'ОТКРЫВАЕМ...'
+              : 'ОТКРЫТЬ КЕЙС'}
         </button>
 
         <div className="energy-note">

@@ -16,18 +16,10 @@ const rarity = {
   mythic: ['МИФИЧЕСКИЕ', '#e77b9d']
 };
 
-const previewWatches = [
-  { name: 'Rolex Submariner', brand: 'ROLEX', price: 12500, rarity: 'legendary' },
-  { name: 'Omega Seamaster', brand: 'OMEGA', price: 6800, rarity: 'epic' },
-  { name: 'Tissot PRX', brand: 'TISSOT', price: 650, rarity: 'rare' },
-  { name: 'Casio G-Shock', brand: 'CASIO', price: 120, rarity: 'common' },
-  { name: 'Patek Philippe Nautilus', brand: 'PATEK PHILIPPE', price: 85000, rarity: 'mythic' },
-  { name: 'Seiko Presage', brand: 'SEIKO', price: 850, rarity: 'rare' },
-  { name: 'Cartier Santos', brand: 'CARTIER', price: 7200, rarity: 'epic' },
-  { name: 'Audemars Piguet Royal Oak', brand: 'AP', price: 42000, rarity: 'legendary' }
-];
 
-const money = value => Number(value || 0).toLocaleString('en-US');
+
+const money = value =>
+  Number(value || 0).toLocaleString('en-US');
 
 function WatchArt({ large = false }) {
   return (
@@ -76,7 +68,6 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [opening, setOpening] = useState(false);
   const [rolling, setRolling] = useState(false);
-  const [buyingEnergy, setBuyingEnergy] = useState(false);
 
   const [energy, setEnergy] = useState(0);
   const [balance, setBalance] = useState(0);
@@ -92,15 +83,12 @@ export default function App() {
   const [selectedCount, setSelectedCount] = useState(1);
   const [error, setError] = useState('');
   const [saleLoading, setSaleLoading] = useState(false);
+  const [buyingEnergy, setBuyingEnergy] = useState(false);
 
   const [reelLanes, setReelLanes] = useState([]);
   const [pendingResults, setPendingResults] = useState([]);
-
   const telegram = window.Telegram?.WebApp;
   const tgUser = telegram?.initDataUnsafe?.user;
-
-  const energyPrice = Math.round(Number(balance || 0) * 25) / 100;
-  const canBuyEnergy = energy <= 40 && balance >= energyPrice && energyPrice > 0;
 
   useEffect(() => {
     telegram?.ready();
@@ -149,59 +137,10 @@ export default function App() {
       setBatchExpanded(true);
       setReelLanes([]);
       setPendingResults([]);
-    }, 5100);
+    }, 6800);
 
     return () => clearTimeout(timer);
   }, [rolling, pendingResults]);
-
-  // Покупка 10 энергии
-  const buyEnergy = async () => {
-    if (buyingEnergy || energy > 40 || balance < energyPrice || energyPrice <= 0) {
-      return;
-    }
-
-    setBuyingEnergy(true);
-    setError('');
-
-    try {
-      const response = await fetch(`${API_URL}/api/game/buy-energy`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          initData: telegram?.initData
-        })
-      });
-
-      const data = await response.json();
-
-      if (!response.ok || !data.ok) {
-        const messages = {
-          INSUFFICIENT_BALANCE: 'Недостаточно средств для покупки энергии',
-          ENERGY_CAP: 'У вас уже слишком много энергии',
-          PLAYER_NOT_FOUND: 'Игрок не найден'
-        };
-
-        throw new Error(
-          messages[data.error] || data.message || 'Не удалось купить энергию'
-        );
-      }
-
-      const updatedPlayer = data.player;
-
-      setPlayer(current => ({
-        ...current,
-        ...updatedPlayer
-      }));
-
-      setEnergy(Number(updatedPlayer.energy ?? energy + 10));
-      setBalance(Number(updatedPlayer.balance ?? balance - data.price));
-
-    } catch (err) {
-      setError(err.message || 'Ошибка покупки энергии');
-    } finally {
-      setBuyingEnergy(false);
-    }
-  };
 
   const openCases = async () => {
     if (opening || rolling || batchResults.length > 0) return;
@@ -241,24 +180,19 @@ export default function App() {
       setBalance(data.player?.balance ?? balance);
       setPlayer(data.player || player);
 
+      // Sort all real drops from highest to lowest value before showing them.
       const sortedWatches = [...data.watches].sort(
         (a, b) => Number(b.price || 0) - Number(a.price || 0)
       );
 
-      const lanes = sortedWatches.map(winner => {
-        const decoys = Array.from({ length: 8 }, (_, index) => {
-          const candidate = previewWatches[
-            Math.floor(Math.random() * previewWatches.length)
-          ];
-
-          return {
-            ...candidate,
-            reelKey: `${candidate.name}-${index}-${Math.random()}`
-          };
-        });
-
-        return [...decoys, { ...winner, reelKey: `winner-${winner.id}` }];
-      });
+      // The server result stays hidden until the reel has completely stopped.
+      // Every visible reel tile is a neutral VAULT mystery card.
+      const lanes = sortedWatches.map((_, laneIndex) =>
+        Array.from({ length: 30 }, (_, index) => ({
+          hidden: true,
+          reelKey: `mystery-${laneIndex}-${index}`
+        }))
+      );
 
       setKeepIds(sortedWatches.map(watch => String(watch.id)));
       setPendingResults(sortedWatches);
@@ -267,10 +201,47 @@ export default function App() {
       setBatchExpanded(true);
       setOpening(false);
       setRolling(true);
-
     } catch (err) {
       setError(err.message || 'Не удалось открыть кейсы');
       setOpening(false);
+    }
+  };
+
+  const energyPrice = Math.round(Number(balance || 0) * 25) / 100;
+  const canBuyEnergy = energy <= 40 && balance >= energyPrice && energyPrice > 0;
+
+  const buyEnergy = async () => {
+    if (buyingEnergy || !canBuyEnergy) return;
+
+    setBuyingEnergy(true);
+    setError('');
+
+    try {
+      const response = await fetch(`${API_URL}/api/game/buy-energy`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ initData: telegram?.initData })
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || !data.ok) {
+        const messages = {
+          INSUFFICIENT_BALANCE: 'Недостаточно средств',
+          ENERGY_CAP: 'У вас слишком много энергии для покупки',
+          PLAYER_NOT_FOUND: 'Игрок не найден'
+        };
+        throw new Error(messages[data.error] || data.message || 'Не удалось купить энергию');
+      }
+
+      const updatedPlayer = data.player || {};
+      setPlayer(current => ({ ...current, ...updatedPlayer }));
+      setEnergy(updatedPlayer.energy ?? data.energy ?? energy + 10);
+      setBalance(updatedPlayer.balance ?? data.balance ?? balance - energyPrice);
+    } catch (err) {
+      setError(err.message || 'Не удалось купить энергию');
+    } finally {
+      setBuyingEnergy(false);
     }
   };
 
@@ -302,13 +273,7 @@ export default function App() {
       throw new Error(data.message || 'Не удалось продать часы');
     }
 
-    if (data.player) {
-      setPlayer(current => ({ ...current, ...data.player }));
-      setBalance(Number(data.player.balance ?? balance));
-    } else if (data.balance !== undefined) {
-      setBalance(Number(data.balance));
-    }
-
+    setBalance(data.balance);
     return data;
   };
 
@@ -354,7 +319,6 @@ export default function App() {
       setBatchResults([]);
       setKeepIds([]);
       setBatchExpanded(false);
-
     } catch (err) {
       setError(err.message || 'Ошибка завершения открытия');
     } finally {
@@ -364,7 +328,6 @@ export default function App() {
 
   const keepSingleBatchWatch = () => {
     if (batchResults.length !== 1) return;
-
     setCollection(current => [batchResults[0], ...current]);
     setBatchResults([]);
     setKeepIds([]);
@@ -373,10 +336,8 @@ export default function App() {
 
   const sellSingleBatchWatch = async () => {
     if (batchResults.length !== 1 || saleLoading) return;
-
     setSaleLoading(true);
     setError('');
-
     try {
       await sellWatches([String(batchResults[0].id)]);
       setBatchResults([]);
@@ -534,6 +495,7 @@ export default function App() {
 
               {rolling && (
                 <div className={`roulette-panel ${reelLanes.length === 1 ? 'single-reel' : 'multi-reel'}`}>
+
                   <div className="roulette-heading">
                     <span className="eyebrow">ИДЁТ ОТКРЫТИЕ</span>
                     <strong>Ваши часы определяются</strong>
@@ -545,18 +507,17 @@ export default function App() {
                         <div className="roulette-pointer" />
                         <div className="roulette-window">
                           <div className="roulette-track">
-                            {lane.map((watch, itemIndex) => (
+                            {lane.map((tile, itemIndex) => (
                               <div
-                                className={`roulette-item ${itemIndex === lane.length - 1 ? 'roulette-winner' : ''}`}
-                                key={watch.reelKey || `${laneIndex}-${itemIndex}`}
+                                className="roulette-item mystery-item"
+                                key={tile.reelKey || `${laneIndex}-${itemIndex}`}
+                                aria-label="Содержимое кейса скрыто"
                               >
-                                <div className="roulette-watch">
-                                  <WatchArt />
-                                </div>
-                                <div className="roulette-watch-info">
-                                  <span>{watch.brand}</span>
-                                  <strong>{watch.name}</strong>
-                                  <b>${money(watch.price)}</b>
+                                <div className="mystery-emblem">V</div>
+                                <div className="mystery-info">
+                                  <span>VAULT</span>
+                                  <strong>СЕКРЕТНАЯ НАХОДКА</strong>
+                                  <b>••••••••</b>
                                 </div>
                               </div>
                             ))}
@@ -569,7 +530,7 @@ export default function App() {
                     ))}
                   </div>
 
-                  <p className="case-note">Находки определены. Ленты останавливаются под указателем.</p>
+                  <p className="case-note">Содержимое скрыто. Дождитесь полной остановки ленты.</p>
                 </div>
               )}
 
@@ -583,35 +544,14 @@ export default function App() {
                   <button
                     className="buy-energy-button"
                     onClick={buyEnergy}
-                    disabled={
-                      buyingEnergy ||
-                      opening ||
-                      rolling ||
-                      batchResults.length > 0 ||
-                      !canBuyEnergy
-                    }
+                    disabled={!canBuyEnergy || buyingEnergy || opening || rolling}
                   >
-                    {buyingEnergy ? (
-                      <>
-                        <RefreshCw size={15} className="spin" />
-                        ПОКУПКА...
-                      </>
-                    ) : (
-                      <>
-                        <Zap size={15} />
-                        КУПИТЬ +10 ЭНЕРГИИ
-                        <span>${money(energyPrice)}</span>
-                      </>
-                    )}
+                    <Zap size={15} />
+                    {buyingEnergy ? 'ПОКУПКА...' : 'КУПИТЬ +10 ЭНЕРГИИ'}
+                    <span>${money(energyPrice)}</span>
                   </button>
-
                   <p className="case-note">
-                    Стоимость: 25% текущего баланса.
-                    {energy > 40
-                      ? ' Доступно при энергии не выше 40.'
-                      : !canBuyEnergy
-                        ? ' Недостаточно средств.'
-                        : ' Максимум энергии: 50.'}
+                    Стоимость: 25% текущего баланса · максимум 50 энергии
                   </p>
                 </div>
 
@@ -677,37 +617,37 @@ export default function App() {
                   {[...batchResults]
                     .sort((a, b) => Number(b.price || 0) - Number(a.price || 0))
                     .map((watch, index) => {
-                      const id = String(watch.id);
-                      const checked = keepIds.includes(id);
-                      const color = rarity[watch.rarity]?.[1] || '#999';
+                    const id = String(watch.id);
+                    const checked = keepIds.includes(id);
+                    const color = rarity[watch.rarity]?.[1] || '#999';
 
-                      return (
-                        <div className="batch-watch" key={id || index}>
-                          <div className="batch-watch-art">
-                            <WatchArt />
-                          </div>
-
-                          <div className="batch-watch-info">
-                            <span className="watch-brand">{watch.brand}</span>
-                            <strong>{watch.name}</strong>
-                            <span style={{ color }}>
-                              {rarity[watch.rarity]?.[0] || 'ОБЫЧНЫЕ'}
-                            </span>
-                            <b>${money(watch.price)}</b>
-                          </div>
-
-                          {batchResults.length > 1 && (
-                            <button
-                              className={`keep-button ${checked ? 'kept' : ''}`}
-                              onClick={() => toggleKeep(id)}
-                              aria-label={checked ? 'Убрать из коллекции' : 'Оставить в коллекции'}
-                            >
-                              {checked ? <Check size={18} /> : <Package size={18} />}
-                            </button>
-                          )}
+                    return (
+                      <div className="batch-watch" key={id || index}>
+                        <div className="batch-watch-art">
+                          <WatchArt />
                         </div>
-                      );
-                    })}
+
+                        <div className="batch-watch-info">
+                          <span className="watch-brand">{watch.brand}</span>
+                          <strong>{watch.name}</strong>
+                          <span style={{ color }}>
+                            {rarity[watch.rarity]?.[0] || 'ОБЫЧНЫЕ'}
+                          </span>
+                          <b>${money(watch.price)}</b>
+                        </div>
+
+                        {batchResults.length > 1 && (
+                          <button
+                            className={`keep-button ${checked ? 'kept' : ''}`}
+                            onClick={() => toggleKeep(id)}
+                            aria-label={checked ? 'Убрать из коллекции' : 'Оставить в коллекции'}
+                          >
+                            {checked ? <Check size={18} /> : <Package size={18} />}
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               )}
 

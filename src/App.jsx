@@ -1,4 +1,5 @@
 
+
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Zap, User, Package, Gavel, Gift, X, Lock,
@@ -9,11 +10,11 @@ import './style.css';
 const API_URL = 'https://meticulous-illumination-production-71ca8854.up.railway.app';
 
 const rarity = {
-  common: ['ОБЫЧНЫЕ', '#999999'],
-  rare: ['РЕДКИЕ', '#65a9dc'],
-  epic: ['ЭПИЧЕСКИЕ', '#9b86e8'],
-  legendary: ['ЛЕГЕНДАРНЫЕ', '#d5b66c'],
-  mythic: ['МИФИЧЕСКИЕ', '#e77b9d']
+  common: ['ОБЫЧНЫЕ', '#858e98'],
+  rare: ['РЕДКИЕ', '#9baab8'],
+  epic: ['ЭПИЧЕСКИЕ', '#a8b4c0'],
+  legendary: ['ЛЕГЕНДАРНЫЕ', '#c5cdd5'],
+  mythic: ['МИФИЧЕСКИЕ', '#eef1f4']
 };
 
 // Визуальный ассортимент рулетки. Это не результат открытия и не влияет на выпадение.

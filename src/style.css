@@ -1421,3 +1421,49 @@ button {
     min-height: 48px;
   }
 }
+
+.energy-purchase {
+  width: 100%;
+  margin: 12px 0;
+}
+
+.buy-energy-button {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  border: 1px solid rgba(213, 182, 108, 0.35);
+  border-radius: 12px;
+  background: rgba(213, 182, 108, 0.09);
+  color: #d5b66c;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+  transition: background 0.2s, opacity 0.2s;
+}
+
+.buy-energy-button span {
+  margin-left: auto;
+  color: #fff;
+}
+
+.buy-energy-button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.buy-energy-button:not(:disabled):active {
+  background: rgba(213, 182, 108, 0.18);
+}
+
+.energy-purchase .case-note {
+  text-align: center;
+  font-size: 10px;
+  opacity: 0.65;
+  margin-top: 7px;
+}

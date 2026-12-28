@@ -1,5 +1,5 @@
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Zap, User, Package, Gavel, Gift, X, Lock,
   RefreshCw, ChevronDown, ChevronUp, Check, Coins
@@ -16,14 +16,39 @@ const rarity = {
   mythic: ['МИФИЧЕСКИЕ', '#e77b9d']
 };
 
+// Визуальный ассортимент рулетки. Это не результат открытия и не влияет на выпадение.
+const REEL_CATALOG = [
+  { brand: 'CASIO', name: 'Vintage A168', rarity: 'common' },
+  { brand: 'TIMEX', name: 'Weekender', rarity: 'common' },
+  { brand: 'SEIKO', name: '5 Sports', rarity: 'rare' },
+  { brand: 'CITIZEN', name: 'Eco-Drive', rarity: 'rare' },
+  { brand: 'TISSOT', name: 'PRX Powermatic', rarity: 'epic' },
+  { brand: 'HAMILTON', name: 'Khaki Field', rarity: 'epic' },
+  { brand: 'LONGINES', name: 'HydroConquest', rarity: 'legendary' },
+  { brand: 'OMEGA', name: 'Seamaster', rarity: 'legendary' },
+  { brand: 'ROLEX', name: 'Submariner', rarity: 'mythic' },
+  { brand: 'AUDEMARS PIGUET', name: 'Royal Oak', rarity: 'mythic' }
+];
+
+const makeReelLane = laneIndex => {
+  const length = 30;
+  const stopIndex = 24;
+  const items = Array.from({ length }, (_, index) => {
+    const item = REEL_CATALOG[Math.floor(Math.random() * REEL_CATALOG.length)];
+    return { ...item, reelKey: `reel-${laneIndex}-${index}` };
+  });
+  return { items, stopIndex, reelKey: `lane-${laneIndex}` };
+};
+
 
 
 const money = value =>
   Number(value || 0).toLocaleString('en-US');
 
-function WatchArt({ large = false }) {
+function WatchArt({ large = false, rarityKey }) {
+  const accent = rarity[rarityKey]?.[1] || '#c8b47e';
   return (
-    <div className={`watch-art ${large ? 'large' : ''}`}>
+    <div className={`watch-art ${large ? 'large' : ''}`} style={{ '--watch-rarity': accent }}>
       <div className="watch-strap">
         <div className="strap-line" />
       </div>
@@ -87,6 +112,7 @@ export default function App() {
 
   const [reelLanes, setReelLanes] = useState([]);
   const [pendingResults, setPendingResults] = useState([]);
+  const reelTrackRefs = useRef([]);
   const telegram = window.Telegram?.WebApp;
   const tgUser = telegram?.initDataUnsafe?.user;
 
@@ -131,15 +157,33 @@ export default function App() {
   useEffect(() => {
     if (!rolling) return;
 
+    const frame = requestAnimationFrame(() => {
+      reelTrackRefs.current.forEach(track => {
+        if (!track) return;
+        const windowEl = track.parentElement;
+        const target = track.children[24];
+        if (!windowEl || !target) return;
+        const windowRect = windowEl.getBoundingClientRect();
+        const targetRect = target.getBoundingClientRect();
+        const shift = (windowRect.left + windowRect.width / 2) -
+          (targetRect.left + targetRect.width / 2);
+        track.style.transform = `translate3d(${shift}px, 0, 0)`;
+      });
+    });
+
     const timer = setTimeout(() => {
       setRolling(false);
       setBatchResults(pendingResults);
       setBatchExpanded(true);
       setReelLanes([]);
       setPendingResults([]);
-    }, 6800);
+      reelTrackRefs.current = [];
+    }, 7000);
 
-    return () => clearTimeout(timer);
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+    };
   }, [rolling, pendingResults]);
 
   const openCases = async () => {
@@ -180,19 +224,11 @@ export default function App() {
       setBalance(data.player?.balance ?? balance);
       setPlayer(data.player || player);
 
-      // Sort all real drops from highest to lowest value before showing them.
+      // Результат выбирает сервер. Сортировка и визуальная лента не меняют выпадение.
       const sortedWatches = [...data.watches].sort(
         (a, b) => Number(b.price || 0) - Number(a.price || 0)
       );
-
-      // The server result stays hidden until the reel has completely stopped.
-      // Every visible reel tile is a neutral VAULT mystery card.
-      const lanes = sortedWatches.map((_, laneIndex) =>
-        Array.from({ length: 30 }, (_, index) => ({
-          hidden: true,
-          reelKey: `mystery-${laneIndex}-${index}`
-        }))
-      );
+      const lanes = sortedWatches.map((_, laneIndex) => makeReelLane(laneIndex));
 
       setKeepIds(sortedWatches.map(watch => String(watch.id)));
       setPendingResults(sortedWatches);
@@ -506,21 +542,29 @@ export default function App() {
                       <div className="roulette-lane" key={`lane-${laneIndex}`}>
                         <div className="roulette-pointer" />
                         <div className="roulette-window">
-                          <div className="roulette-track">
-                            {lane.map((tile, itemIndex) => (
-                              <div
-                                className="roulette-item mystery-item"
-                                key={tile.reelKey || `${laneIndex}-${itemIndex}`}
-                                aria-label="Содержимое кейса скрыто"
-                              >
-                                <div className="mystery-emblem">V</div>
-                                <div className="mystery-info">
-                                  <span>VAULT</span>
-                                  <strong>СЕКРЕТНАЯ НАХОДКА</strong>
-                                  <b>••••••••</b>
+                          <div
+                            className={`roulette-track ${rolling ? 'rolling' : ''}`}
+                            ref={element => { reelTrackRefs.current[laneIndex] = element; }}
+                          >
+                            {lane.items.map((watch, itemIndex) => {
+                              const [rarityName, rarityColor] = rarity[watch.rarity] || rarity.common;
+                              return (
+                                <div
+                                  className="roulette-item"
+                                  key={watch.reelKey || `${laneIndex}-${itemIndex}`}
+                                  style={{ '--rarity-color': rarityColor }}
+                                >
+                                  <div className="roulette-watch-art">
+                                    <WatchArt rarityKey={watch.rarity} />
+                                  </div>
+                                  <div className="roulette-watch-info">
+                                    <span>{watch.brand}</span>
+                                    <strong>{watch.name}</strong>
+                                    <b>{rarityName}</b>
+                                  </div>
                                 </div>
-                              </div>
-                            ))}
+                              );
+                            })}
                           </div>
                         </div>
                         {reelLanes.length > 1 && (
@@ -530,7 +574,7 @@ export default function App() {
                     ))}
                   </div>
 
-                  <p className="case-note">Содержимое скрыто. Дождитесь полной остановки ленты.</p>
+                  <p className="case-note">Часы, названия и редкость видны. Стоимость находки откроется после остановки.</p>
                 </div>
               )}
 

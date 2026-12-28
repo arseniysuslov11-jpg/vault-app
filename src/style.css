@@ -1292,3 +1292,42 @@ button {
     font-size: 8px;
   }
 }
+/* VAULT: центрирование рулетки при открытии */
+
+.roulette-active {
+  min-height: calc(100dvh - 70px);
+  padding-top: 0 !important;
+  justify-content: center;
+}
+
+.roulette-active .roulette-panel {
+  width: 100%;
+  margin: 0;
+  padding: 14px;
+  position: relative;
+  transform: translateY(-25px);
+}
+
+.roulette-active .roulette-heading {
+  text-align: center;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.roulette-active .roulette-window {
+  height: 126px;
+}
+
+.roulette-active .roulette-grid.many-lanes .roulette-window {
+  height: 94px;
+}
+
+@media (max-height: 720px) {
+  .roulette-active {
+    min-height: calc(100dvh - 70px);
+  }
+
+  .roulette-active .roulette-panel {
+    transform: translateY(-15px);
+  }
+}

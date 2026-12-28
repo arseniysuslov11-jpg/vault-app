@@ -929,7 +929,7 @@ button {
   }
 }
 
-/* VAULT ROULETTE: скрытая находка и длинная остановка */
+/* VAULT ROULETTE: настоящие модели, редкость видна, цена скрыта */
 .roulette-active .section-heading,
 .roulette-active .opening-controls,
 .roulette-active .case-display {
@@ -951,9 +951,7 @@ button {
   transform: translateY(-18px);
   border: 1px solid rgba(197, 164, 94, .24);
   border-radius: 16px;
-  background:
-    radial-gradient(ellipse at 50% 45%, rgba(181, 149, 83, .09), transparent 68%),
-    #101010;
+  background: radial-gradient(ellipse at 50% 45%, rgba(181, 149, 83, .09), transparent 68%), #101010;
 }
 
 .roulette-heading {
@@ -971,29 +969,9 @@ button {
   font-weight: 500;
 }
 
-.roulette-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 13px;
-}
-
-.roulette-grid.many-lanes {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px 8px;
-}
-
-.roulette-lane {
-  --reel-card-width: 240px;
-  --reel-gap: 10px;
-  position: relative;
-  min-width: 0;
-  padding-top: 8px;
-}
-
-.roulette-grid.many-lanes .roulette-lane {
-  --reel-card-width: 142px;
-  --reel-gap: 7px;
-}
+.roulette-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 13px; }
+.roulette-grid.many-lanes { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 8px; }
+.roulette-lane { position: relative; min-width: 0; padding-top: 8px; }
 
 .roulette-window {
   width: 100%;
@@ -1005,133 +983,92 @@ button {
   background: #080808;
   box-shadow: inset 0 0 28px rgba(0, 0, 0, .85);
 }
-
-.roulette-grid.many-lanes .roulette-window {
-  height: 94px;
-}
+.roulette-grid.many-lanes .roulette-window { height: 108px; }
 
 .roulette-window::before,
 .roulette-window::after {
   content: "";
   position: absolute;
-  z-index: 2;
+  z-index: 3;
   top: 0;
   bottom: 0;
-  width: 22px;
+  width: 24px;
   pointer-events: none;
 }
-
-.roulette-window::before {
-  left: 0;
-  background: linear-gradient(90deg, rgba(5, 5, 5, .95), transparent);
-}
-
-.roulette-window::after {
-  right: 0;
-  background: linear-gradient(270deg, rgba(5, 5, 5, .95), transparent);
-}
+.roulette-window::before { left: 0; background: linear-gradient(90deg, rgba(5,5,5,.95), transparent); }
+.roulette-window::after { right: 0; background: linear-gradient(270deg, rgba(5,5,5,.95), transparent); }
 
 .roulette-track {
-  display: flex;
-  flex-direction: row;
-  align-items: stretch;
-  gap: var(--reel-gap);
-  width: max-content;
   height: 100%;
-  padding-left: calc((100% - var(--reel-card-width)) / 2);
-  padding-right: calc((100% - var(--reel-card-width)) / 2);
-  animation: vault-mystery-spin 6.8s cubic-bezier(.12, .72, .12, 1) forwards;
+  width: max-content;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 4px;
+  transform: translate3d(0, 0, 0);
   will-change: transform;
+}
+.roulette-track.rolling {
+  transition: transform 7s cubic-bezier(.12, .68, .16, 1);
 }
 
 .roulette-item {
-  flex: 0 0 var(--reel-card-width);
-  width: var(--reel-card-width);
+  flex: 0 0 224px;
+  width: 224px;
+  height: calc(100% - 14px);
   min-width: 0;
-  height: 100%;
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin: 0;
-  padding: 9px;
+  gap: 9px;
+  padding: 8px 10px;
   overflow: hidden;
-  box-sizing: border-box;
-  border: 1px solid rgba(197, 164, 94, .18);
-  border-radius: 9px;
-  background: linear-gradient(145deg, #1a1916, #0d0e0d);
+  border: 1px solid var(--rarity-color, #999);
+  border-radius: 10px;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--rarity-color, #999) 12%, #1a1916), #0d0e0d 72%);
+  box-shadow: inset 0 0 18px color-mix(in srgb, var(--rarity-color, #999) 8%, transparent), 0 0 9px color-mix(in srgb, var(--rarity-color, #999) 12%, transparent);
 }
 
-.mystery-item {
-  justify-content: center;
-  border-color: rgba(197, 164, 94, .16);
-  background:
-    radial-gradient(circle at 28% 50%, rgba(195, 164, 102, .12), transparent 42%),
-    linear-gradient(145deg, #1a1a17, #0b0c0b);
-}
-
-.mystery-emblem {
-  width: 54px;
-  height: 54px;
-  flex: 0 0 54px;
+.roulette-watch-art {
+  width: 74px;
+  height: 92px;
+  flex: 0 0 74px;
   display: grid;
   place-items: center;
-  border: 1px solid rgba(213, 182, 108, .48);
-  border-radius: 50%;
-  color: rgba(213, 182, 108, .8);
-  font-size: 25px;
-  font-weight: 700;
-  letter-spacing: 3px;
-  text-shadow: 0 0 18px rgba(213, 182, 108, .35);
-  box-shadow: inset 0 0 18px rgba(213, 182, 108, .08), 0 0 20px rgba(213, 182, 108, .06);
+  overflow: hidden;
 }
+.roulette-watch-art .watch-art { transform: scale(.72); }
+.roulette-watch-art .watch-case {
+  background: linear-gradient(135deg, var(--watch-rarity, #c8b47e), #484239 48%, var(--watch-rarity, #b8a36d));
+}
+.roulette-watch-art .watch-face { border-color: var(--watch-rarity, #8e805e); }
+.roulette-watch-art .watch-marker,
+.roulette-watch-art .watch-hand,
+.roulette-watch-art .watch-center { background-color: var(--watch-rarity, #d6c18a); }
 
-.mystery-info {
+.roulette-watch-info {
   min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 5px;
 }
-
-.mystery-info span {
-  color: #b69a5c;
-  font-size: 9px;
-  letter-spacing: 2px;
-}
-
-.mystery-info strong {
-  color: #d7d1c3;
-  font-size: 10px;
-  font-weight: 500;
-  letter-spacing: .5px;
-}
-
-.mystery-info b {
-  color: #777267;
-  font-size: 12px;
-  letter-spacing: 2px;
-}
-
-.roulette-grid.many-lanes .mystery-emblem {
-  width: 38px;
-  height: 38px;
-  flex-basis: 38px;
-  font-size: 19px;
-}
-
-.roulette-grid.many-lanes .mystery-info {
-  gap: 3px;
-}
-
-.roulette-grid.many-lanes .mystery-info span {
-  font-size: 7px;
-}
-
-.roulette-grid.many-lanes .mystery-info strong {
+.roulette-watch-info span {
+  color: #a99a78;
   font-size: 8px;
+  letter-spacing: 1.4px;
+  white-space: nowrap;
 }
-
-.roulette-grid.many-lanes .mystery-info b {
-  font-size: 9px;
+.roulette-watch-info strong {
+  color: #eee9dc;
+  font-size: 11px;
+  line-height: 1.25;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.roulette-watch-info b {
+  color: var(--rarity-color, #999);
+  font-size: 8px;
+  letter-spacing: .8px;
+  font-weight: 700;
 }
 
 .roulette-pointer {
@@ -1147,45 +1084,8 @@ button {
   border-top: 13px solid #d5b66c;
   filter: drop-shadow(0 2px 5px rgba(0, 0, 0, .9));
 }
-
-.roulette-number {
-  display: block;
-  margin-top: 5px;
-  color: #777;
-  font-size: 9px;
-  text-align: center;
-  letter-spacing: 1px;
-}
-
-@keyframes vault-mystery-spin {
-  0% {
-    transform: translateX(0);
-    animation-timing-function: cubic-bezier(.08, .78, .12, 1);
-  }
-  62% {
-    transform: translateX(-65%);
-    animation-timing-function: cubic-bezier(.18, .65, .25, 1);
-  }
-  77% {
-    transform: translateX(-72%);
-    animation-timing-function: cubic-bezier(.2, .55, .3, 1);
-  }
-  88% {
-    transform: translateX(-77%);
-    animation-timing-function: cubic-bezier(.25, .5, .35, 1);
-  }
-  95% {
-    transform: translateX(-79%);
-    animation-timing-function: cubic-bezier(.3, .45, .4, 1);
-  }
-  100% {
-    transform: translateX(-80%);
-  }
-}
-
-.roulette-active .roulette-heading {
-  margin-bottom: 20px;
-}
+.roulette-number { display: block; margin-top: 5px; color: #777; font-size: 9px; text-align: center; letter-spacing: 1px; }
+.roulette-active .roulette-heading { margin-bottom: 20px; }
 
 .batch-active {
   min-height: calc(100dvh - 135px);
@@ -1325,26 +1225,9 @@ button {
     gap: 8px 6px;
   }
 
-  .roulette-grid.many-lanes .roulette-lane {
-    --reel-card-width: 132px;
-    --reel-gap: 6px;
-  }
-
-  .roulette-grid.many-lanes .mystery-emblem {
-    width: 32px;
-    height: 32px;
-    flex-basis: 32px;
-    font-size: 16px;
-  }
-
-  .roulette-grid.many-lanes .roulette-item {
-    gap: 4px;
-    padding: 4px;
-  }
-
-  .roulette-grid.many-lanes .mystery-info strong {
-    font-size: 7px;
-  }
+  .roulette-grid.many-lanes .roulette-item { flex-basis: 154px; width: 154px; gap: 5px; padding: 5px; }
+  .roulette-grid.many-lanes .roulette-watch-art { width: 48px; flex-basis: 48px; }
+  .roulette-grid.many-lanes .roulette-watch-info strong { font-size: 9px; }
 }
 
 @media (max-height: 720px) {
@@ -1368,7 +1251,5 @@ button {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .roulette-track {
-    animation-duration: 1ms;
-  }
+  .roulette-track.rolling { transition-duration: 1ms; }
 }

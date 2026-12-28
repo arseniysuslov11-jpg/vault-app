@@ -1,5 +1,4 @@
-
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Zap, User, Package, Gavel, Gift, X, Lock,
   RefreshCw, ChevronDown, ChevronUp, Check, Coins
@@ -93,12 +92,9 @@ export default function App() {
   const [error, setError] = useState('');
   const [saleLoading, setSaleLoading] = useState(false);
 
-  const [reelItems, setReelItems] = useState([]);
-  const [winnerIndex, setWinnerIndex] = useState(35);
-  const [position, setPosition] = useState(0);
+  const [reelLanes, setReelLanes] = useState([]);
+  const [pendingResults, setPendingResults] = useState([]);
 
-  const trackRef = useRef(null);
-  const winnerRef = useRef(null);
   const telegram = window.Telegram?.WebApp;
   const tgUser = telegram?.initDataUnsafe?.user;
 
@@ -141,29 +137,18 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!rolling || !reelItems.length) return;
+    if (!rolling) return;
 
     const timer = setTimeout(() => {
       setRolling(false);
-      setBatchResults(reelItems.filter((_, index) => index === winnerIndex));
-    }, 5300);
+      setBatchResults(pendingResults);
+      setBatchExpanded(true);
+      setReelLanes([]);
+      setPendingResults([]);
+    }, 5100);
 
-    const frame = requestAnimationFrame(() => {
-      if (!trackRef.current || !winnerRef.current) return;
-
-      const target =
-        winnerRef.current.offsetLeft -
-        trackRef.current.parentElement.offsetWidth / 2 +
-        winnerRef.current.offsetWidth / 2;
-
-      setPosition(-target);
-    });
-
-    return () => {
-      clearTimeout(timer);
-      cancelAnimationFrame(frame);
-    };
-  }, [rolling, reelItems, winnerIndex]);
+    return () => clearTimeout(timer);
+  }, [rolling, pendingResults]);
 
   const openCases = async () => {
     if (opening || rolling || batchResults.length > 0) return;
@@ -176,7 +161,8 @@ export default function App() {
     setOpening(true);
     setError('');
     setFeaturedWatch(null);
-    setPosition(0);
+    setReelLanes([]);
+    setPendingResults([]);
 
     try {
       const response = await fetch(`${API_URL}/api/game/open-case`, {
@@ -202,10 +188,32 @@ export default function App() {
       setBalance(data.player?.balance ?? balance);
       setPlayer(data.player || player);
 
+      const lanes = data.watches.map(winner => {
+        const decoys = Array.from({ length: 8 }, () => {
+          const candidate = previewWatches[
+            Math.floor(Math.random() * previewWatches.length)
+          ];
+
+          return {
+            ...candidate,
+            reelKey: `${candidate.name}-${Math.random()}`
+          };
+        });
+
+        return [
+          ...decoys,
+          { ...winner, reelKey: `winner-${winner.id}` }
+        ];
+      });
+
       setKeepIds(data.watches.map(watch => String(watch.id)));
-      setBatchResults(data.watches);
+      setPendingResults(data.watches);
+      setReelLanes(lanes);
+      setBatchResults([]);
       setBatchExpanded(true);
       setOpening(false);
+      setRolling(true);
+
     } catch (err) {
       setError(err.message || 'Не удалось открыть кейсы');
       setOpening(false);
@@ -286,6 +294,7 @@ export default function App() {
       setBatchResults([]);
       setKeepIds([]);
       setBatchExpanded(false);
+
     } catch (err) {
       setError(err.message || 'Ошибка завершения открытия');
     } finally {
@@ -387,14 +396,18 @@ export default function App() {
           {featuredWatch ? (
             <div className="featured-result">
               <span className="eyebrow">ЛУЧШАЯ НАХОДКА</span>
+
               <div className="featured-art">
                 <WatchArt large />
               </div>
+
               <span className="watch-brand">{featuredWatch.brand}</span>
               <h2>{featuredWatch.name}</h2>
+
               <strong className="featured-price">
                 ${money(featuredWatch.price)}
               </strong>
+
               <span
                 className="rarity-label"
                 style={{
@@ -419,7 +432,9 @@ export default function App() {
                   disabled={saleLoading}
                 >
                   <Coins size={16} />
-                  {saleLoading ? 'ПРОДАЖА...' : `ПРОДАТЬ ЗА $${money(featuredWatch.price)}`}
+                  {saleLoading
+                    ? 'ПРОДАЖА...'
+                    : `ПРОДАТЬ ЗА $${money(featuredWatch.price)}`}
                 </button>
               </div>
             </div>
@@ -428,11 +443,57 @@ export default function App() {
               <div className="case-display">
                 <div className="case-glow" />
                 <WatchArt large />
+
                 <div className="case-caption">
                   <span>VAULT COLLECTION</span>
                   <strong>CLASSIC CASE</strong>
                 </div>
               </div>
+
+              {rolling && (
+                <div className="roulette-panel">
+                  <div className="roulette-heading">
+                    <span className="eyebrow">ИДЁТ ОТКРЫТИЕ</span>
+                    <strong>Ваши часы определяются</strong>
+                  </div>
+
+                  <div className={`roulette-grid ${reelLanes.length > 5 ? 'many-lanes' : ''}`}>
+                    {reelLanes.map((lane, laneIndex) => (
+                      <div className="roulette-lane" key={`lane-${laneIndex}`}>
+                        <div className="roulette-pointer" />
+
+                        <div className="roulette-window">
+                          <div className="roulette-track">
+                            {lane.map((watch, itemIndex) => (
+                              <div
+                                className={`roulette-item ${itemIndex === lane.length - 1 ? 'roulette-winner' : ''}`}
+                                key={watch.reelKey || `${laneIndex}-${itemIndex}`}
+                              >
+                                <div className="roulette-watch">
+                                  <WatchArt />
+                                </div>
+
+                                <div className="roulette-watch-info">
+                                  <span>{watch.brand}</span>
+                                  <strong>{watch.name}</strong>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+
+                        <span className="roulette-number">
+                          {laneIndex + 1}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+
+                  <p className="case-note">
+                    Все рулетки остановятся одновременно
+                  </p>
+                </div>
+              )}
 
               <div className="opening-controls">
                 <div className="energy-info">
@@ -458,13 +519,15 @@ export default function App() {
                   onClick={openCases}
                   disabled={opening || rolling || energy < selectedCount}
                 >
-                  {opening ? (
+                  {opening || rolling ? (
                     <>
                       <RefreshCw size={17} className="spin" />
-                      ОТКРЫВАЕМ...
+                      {opening
+                        ? 'ПОДГОТАВЛИВАЕМ...'
+                        : 'РУЛЕТКА КРУТИТСЯ...'}
                     </>
                   ) : (
-                    `ОТКРЫТЬ ${selectedCount} КЕЙС${selectedCount === 1 ? '' : ''}`
+                    `ОТКРЫТЬ ${selectedCount} КЕЙС`
                   )}
                 </button>
 
@@ -513,18 +576,26 @@ export default function App() {
                         <div className="batch-watch-info">
                           <span className="watch-brand">{watch.brand}</span>
                           <strong>{watch.name}</strong>
+
                           <span style={{ color }}>
                             {rarity[watch.rarity]?.[0] || 'ОБЫЧНЫЕ'}
                           </span>
+
                           <b>${money(watch.price)}</b>
                         </div>
 
                         <button
                           className={`keep-button ${checked ? 'kept' : ''}`}
                           onClick={() => toggleKeep(id)}
-                          aria-label={checked ? 'Убрать из коллекции' : 'Оставить в коллекции'}
+                          aria-label={
+                            checked
+                              ? 'Убрать из коллекции'
+                              : 'Оставить в коллекции'
+                          }
                         >
-                          {checked ? <Check size={18} /> : <Package size={18} />}
+                          {checked
+                            ? <Check size={18} />
+                            : <Package size={18} />}
                         </button>
                       </div>
                     );
@@ -561,7 +632,9 @@ export default function App() {
         <section className="content-screen">
           <span className="eyebrow">ВАШИ НАХОДКИ</span>
           <h1>Коллекция</h1>
-          <p className="muted">Сохранено часов: {collection.length}</p>
+          <p className="muted">
+            Сохранено часов: {collection.length}
+          </p>
 
           {collection.length === 0 ? (
             <div className="empty-state">
@@ -586,6 +659,7 @@ export default function App() {
         <section className="content-screen">
           <span className="eyebrow">ТОРГОВАЯ ПЛОЩАДКА</span>
           <h1>Аукцион</h1>
+
           <div className="empty-state">
             <Gavel size={35} />
             <strong>Аукцион скоро откроется</strong>
@@ -597,6 +671,7 @@ export default function App() {
         <section className="content-screen">
           <span className="eyebrow">VAULT STORE</span>
           <h1>Магазин</h1>
+
           <div className="empty-state">
             <Gift size={35} />
             <strong>Магазин готовится к открытию</strong>
@@ -607,22 +682,27 @@ export default function App() {
       {activeTab === 'profile' && (
         <section className="content-screen profile-screen">
           <span className="eyebrow">ЛИЧНОЕ ДЕЛО</span>
+
           <div className="profile-avatar">
             {(tgUser?.first_name || 'V').slice(0, 1).toUpperCase()}
           </div>
 
           <h1>{tgUser?.first_name || 'Коллекционер'}</h1>
-          <p className="muted">@{tgUser?.username || 'vault_user'}</p>
+          <p className="muted">
+            @{tgUser?.username || 'vault_user'}
+          </p>
 
           <div className="profile-stats">
             <div>
               <strong>{player?.level ?? 1}</strong>
               <span>Уровень</span>
             </div>
+
             <div>
               <strong>{collection.length}</strong>
               <span>Часы</span>
             </div>
+
             <div>
               <strong>{money(balance)}</strong>
               <span>Баланс</span>
@@ -633,6 +713,7 @@ export default function App() {
             <span>Энергия</span>
             <strong>{energy} / 50</strong>
           </div>
+
           <div className="profile-row">
             <span>Опыт</span>
             <strong>{player?.experience ?? 0} XP</strong>

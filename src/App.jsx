@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Zap, User, Package, Gavel, Gift, X, Lock,
   RefreshCw, ChevronDown, ChevronUp, Check, Coins
@@ -94,7 +95,6 @@ export default function App() {
 
   const [reelLanes, setReelLanes] = useState([]);
   const [pendingResults, setPendingResults] = useState([]);
-
   const telegram = window.Telegram?.WebApp;
   const tgUser = telegram?.initDataUnsafe?.user;
 
@@ -188,28 +188,23 @@ export default function App() {
       setBalance(data.player?.balance ?? balance);
       setPlayer(data.player || player);
 
-      // Сортируем реальные находки от дорогих к дешёвым.
+      // Sort all real drops from highest to lowest value before showing them.
       const sortedWatches = [...data.watches].sort(
         (a, b) => Number(b.price || 0) - Number(a.price || 0)
       );
 
-      // Создаём отдельную горизонтальную дорожку для каждого кейса.
       const lanes = sortedWatches.map(winner => {
         const decoys = Array.from({ length: 8 }, (_, index) => {
           const candidate = previewWatches[
             Math.floor(Math.random() * previewWatches.length)
           ];
-
           return {
             ...candidate,
             reelKey: `${candidate.name}-${index}-${Math.random()}`
           };
         });
 
-        return [
-          ...decoys,
-          { ...winner, reelKey: `winner-${winner.id}` }
-        ];
+        return [...decoys, { ...winner, reelKey: `winner-${winner.id}` }];
       });
 
       setKeepIds(sortedWatches.map(watch => String(watch.id)));
@@ -284,7 +279,7 @@ export default function App() {
       }
 
       const sorted = [...kept].sort(
-        (a, b) => Number(b.price || 0) - Number(a.price || 0)
+        (a, b) => Number(b.price) - Number(a.price)
       );
 
       const best = sorted[0];
@@ -301,6 +296,30 @@ export default function App() {
       setBatchExpanded(false);
     } catch (err) {
       setError(err.message || 'Ошибка завершения открытия');
+    } finally {
+      setSaleLoading(false);
+    }
+  };
+
+  const keepSingleBatchWatch = () => {
+    if (batchResults.length !== 1) return;
+    setCollection(current => [batchResults[0], ...current]);
+    setBatchResults([]);
+    setKeepIds([]);
+    setBatchExpanded(true);
+  };
+
+  const sellSingleBatchWatch = async () => {
+    if (batchResults.length !== 1 || saleLoading) return;
+    setSaleLoading(true);
+    setError('');
+    try {
+      await sellWatches([String(batchResults[0].id)]);
+      setBatchResults([]);
+      setKeepIds([]);
+      setBatchExpanded(true);
+    } catch (err) {
+      setError(err.message || 'Не удалось продать часы');
     } finally {
       setSaleLoading(false);
     }
@@ -390,7 +409,7 @@ export default function App() {
       )}
 
       {activeTab === 'cases' && (
-        <section className={`case-screen ${rolling ? 'roulette-active' : ''}`}>
+        <section className={`case-screen ${rolling ? 'roulette-active' : ''} ${batchResults.length > 0 ? 'batch-active' : ''}`}>
           <div className="section-heading">
             <span className="eyebrow">ВАШЕ ХРАНИЛИЩЕ</span>
             <h1>Коллекция начинается здесь</h1>
@@ -400,18 +419,14 @@ export default function App() {
           {featuredWatch ? (
             <div className="featured-result">
               <span className="eyebrow">ЛУЧШАЯ НАХОДКА</span>
-
               <div className="featured-art">
                 <WatchArt large />
               </div>
-
               <span className="watch-brand">{featuredWatch.brand}</span>
               <h2>{featuredWatch.name}</h2>
-
               <strong className="featured-price">
                 ${money(featuredWatch.price)}
               </strong>
-
               <span
                 className="rarity-label"
                 style={{
@@ -436,9 +451,7 @@ export default function App() {
                   disabled={saleLoading}
                 >
                   <Coins size={16} />
-                  {saleLoading
-                    ? 'ПРОДАЖА...'
-                    : `ПРОДАТЬ ЗА $${money(featuredWatch.price)}`}
+                  {saleLoading ? 'ПРОДАЖА...' : `ПРОДАТЬ ЗА $${money(featuredWatch.price)}`}
                 </button>
               </div>
             </div>
@@ -448,7 +461,6 @@ export default function App() {
                 <div className="case-display">
                   <div className="case-glow" />
                   <WatchArt large />
-
                   <div className="case-caption">
                     <span>VAULT COLLECTION</span>
                     <strong>CLASSIC CASE</strong>
@@ -458,6 +470,7 @@ export default function App() {
 
               {rolling && (
                 <div className={`roulette-panel ${reelLanes.length === 1 ? 'single-reel' : 'multi-reel'}`}>
+
                   <div className="roulette-heading">
                     <span className="eyebrow">ИДЁТ ОТКРЫТИЕ</span>
                     <strong>Ваши часы определяются</strong>
@@ -467,7 +480,6 @@ export default function App() {
                     {reelLanes.map((lane, laneIndex) => (
                       <div className="roulette-lane" key={`lane-${laneIndex}`}>
                         <div className="roulette-pointer" />
-
                         <div className="roulette-window">
                           <div className="roulette-track">
                             {lane.map((watch, itemIndex) => (
@@ -478,7 +490,6 @@ export default function App() {
                                 <div className="roulette-watch">
                                   <WatchArt />
                                 </div>
-
                                 <div className="roulette-watch-info">
                                   <span>{watch.brand}</span>
                                   <strong>{watch.name}</strong>
@@ -488,19 +499,14 @@ export default function App() {
                             ))}
                           </div>
                         </div>
-
                         {reelLanes.length > 1 && (
-                          <span className="roulette-number">
-                            КЕЙС {laneIndex + 1}
-                          </span>
+                          <span className="roulette-number">КЕЙС {laneIndex + 1}</span>
                         )}
                       </div>
                     ))}
                   </div>
 
-                  <p className="case-note">
-                    Находки определены. Ленты останавливаются под указателем.
-                  </p>
+                  <p className="case-note">Находки определены. Ленты останавливаются под указателем.</p>
                 </div>
               )}
 
@@ -531,12 +537,10 @@ export default function App() {
                   {opening || rolling ? (
                     <>
                       <RefreshCw size={17} className="spin" />
-                      {opening
-                        ? 'ПОДГОТАВЛИВАЕМ...'
-                        : 'РУЛЕТКА КРУТИТСЯ...'}
+                      {opening ? 'ПОДГОТАВЛИВАЕМ...' : 'РУЛЕТКА КРУТИТСЯ...'}
                     </>
                   ) : (
-                    `ОТКРЫТЬ ${selectedCount} КЕЙС`
+                    `ОТКРЫТЬ ${selectedCount} КЕЙС${selectedCount === 1 ? '' : ''}`
                   )}
                 </button>
 
@@ -574,65 +578,78 @@ export default function App() {
                   {[...batchResults]
                     .sort((a, b) => Number(b.price || 0) - Number(a.price || 0))
                     .map((watch, index) => {
-                      const id = String(watch.id);
-                      const checked = keepIds.includes(id);
-                      const color = rarity[watch.rarity]?.[1] || '#999';
+                    const id = String(watch.id);
+                    const checked = keepIds.includes(id);
+                    const color = rarity[watch.rarity]?.[1] || '#999';
 
-                      return (
-                        <div className="batch-watch" key={id || index}>
-                          <div className="batch-watch-art">
-                            <WatchArt />
-                          </div>
+                    return (
+                      <div className="batch-watch" key={id || index}>
+                        <div className="batch-watch-art">
+                          <WatchArt />
+                        </div>
 
-                          <div className="batch-watch-info">
-                            <span className="watch-brand">{watch.brand}</span>
-                            <strong>{watch.name}</strong>
+                        <div className="batch-watch-info">
+                          <span className="watch-brand">{watch.brand}</span>
+                          <strong>{watch.name}</strong>
+                          <span style={{ color }}>
+                            {rarity[watch.rarity]?.[0] || 'ОБЫЧНЫЕ'}
+                          </span>
+                          <b>${money(watch.price)}</b>
+                        </div>
 
-                            <span style={{ color }}>
-                              {rarity[watch.rarity]?.[0] || 'ОБЫЧНЫЕ'}
-                            </span>
-
-                            <b>${money(watch.price)}</b>
-                          </div>
-
+                        {batchResults.length > 1 && (
                           <button
                             className={`keep-button ${checked ? 'kept' : ''}`}
                             onClick={() => toggleKeep(id)}
-                            aria-label={
-                              checked
-                                ? 'Убрать из коллекции'
-                                : 'Оставить в коллекции'
-                            }
+                            aria-label={checked ? 'Убрать из коллекции' : 'Оставить в коллекции'}
                           >
-                            {checked
-                              ? <Check size={18} />
-                              : <Package size={18} />}
+                            {checked ? <Check size={18} /> : <Package size={18} />}
                           </button>
-                        </div>
-                      );
-                    })}
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               )}
 
               <div className="batch-footer">
-                <div className="batch-keep-total">
-                  <span>Оставляете</span>
-                  <strong>${money(keptTotal)}</strong>
-                </div>
-
-                <button
-                  className="open-button"
-                  onClick={finishBatch}
-                  disabled={saleLoading}
-                >
-                  {saleLoading
-                    ? 'ОБРАБОТКА...'
-                    : `ПРОДАТЬ ОСТАЛЬНЫЕ И ОСТАВИТЬ ${keepIds.length}`}
-                </button>
-
-                <p className="case-note">
-                  Неотмеченные часы будут проданы, деньги поступят на баланс.
-                </p>
+                {batchResults.length === 1 ? (
+                  <div className="batch-actions">
+                    <button
+                      className="open-button"
+                      onClick={keepSingleBatchWatch}
+                    >
+                      <Package size={16} /> В КОЛЛЕКЦИЮ
+                    </button>
+                    <button
+                      className="sell-button"
+                      onClick={sellSingleBatchWatch}
+                      disabled={saleLoading}
+                    >
+                      <Coins size={16} />
+                      {saleLoading ? 'ПРОДАЖА...' : `ПРОДАТЬ ЗА $${money(batchResults[0].price)}`}
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <div className="batch-keep-total">
+                      <span>Оставляете</span>
+                      <strong>${money(keptTotal)}</strong>
+                    </div>
+                    <button
+                      className="open-button"
+                      onClick={finishBatch}
+                      disabled={saleLoading}
+                    >
+                      {saleLoading
+                        ? 'ОБРАБОТКА...'
+                        : `ПРОДАТЬ ОСТАЛЬНЫЕ И ОСТАВИТЬ ${keepIds.length}`}
+                    </button>
+                    <p className="case-note">
+                      Неотмеченные часы будут проданы, деньги поступят на баланс.
+                    </p>
+                  </>
+                )}
               </div>
             </div>
           )}
@@ -668,7 +685,6 @@ export default function App() {
         <section className="content-screen">
           <span className="eyebrow">ТОРГОВАЯ ПЛОЩАДКА</span>
           <h1>Аукцион</h1>
-
           <div className="empty-state">
             <Gavel size={35} />
             <strong>Аукцион скоро откроется</strong>
@@ -680,7 +696,6 @@ export default function App() {
         <section className="content-screen">
           <span className="eyebrow">VAULT STORE</span>
           <h1>Магазин</h1>
-
           <div className="empty-state">
             <Gift size={35} />
             <strong>Магазин готовится к открытию</strong>
@@ -691,7 +706,6 @@ export default function App() {
       {activeTab === 'profile' && (
         <section className="content-screen profile-screen">
           <span className="eyebrow">ЛИЧНОЕ ДЕЛО</span>
-
           <div className="profile-avatar">
             {(tgUser?.first_name || 'V').slice(0, 1).toUpperCase()}
           </div>
@@ -704,12 +718,10 @@ export default function App() {
               <strong>{player?.level ?? 1}</strong>
               <span>Уровень</span>
             </div>
-
             <div>
               <strong>{collection.length}</strong>
               <span>Часы</span>
             </div>
-
             <div>
               <strong>{money(balance)}</strong>
               <span>Баланс</span>
@@ -720,7 +732,6 @@ export default function App() {
             <span>Энергия</span>
             <strong>{energy} / 50</strong>
           </div>
-
           <div className="profile-row">
             <span>Опыт</span>
             <strong>{player?.experience ?? 0} XP</strong>

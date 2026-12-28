@@ -1,6 +1,8 @@
+
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Zap, User, Package, Gavel, Gift, X, Lock, RefreshCw
+  Zap, User, Package, Gavel, Gift, X, Lock,
+  RefreshCw, ChevronDown, ChevronUp, Check, Coins
 } from 'lucide-react';
 import './style.css';
 
@@ -25,6 +27,9 @@ const previewWatches = [
   { name: 'Audemars Piguet Royal Oak', brand: 'AP', price: 42000, rarity: 'legendary' }
 ];
 
+const money = value =>
+  Number(value || 0).toLocaleString('en-US');
+
 function WatchArt({ large = false }) {
   return (
     <div className={`watch-art ${large ? 'large' : ''}`}>
@@ -47,17 +52,18 @@ function WatchArt({ large = false }) {
 }
 
 function WatchCard({ watch }) {
-  const [rarityName, rarityColor] = rarity[watch.rarity] || rarity.common;
+  const [rarityName, rarityColor] =
+    rarity[watch.rarity] || rarity.common;
 
   return (
     <div className="watch-card">
-      <div className="watch-card-art"><WatchArt /></div>
+      <div className="watch-card-art">
+        <WatchArt />
+      </div>
       <div className="watch-card-info">
         <span className="watch-brand">{watch.brand}</span>
         <strong>{watch.name}</strong>
-        <span className="watch-price">
-          ${Number(watch.price || 0).toLocaleString('en-US')}
-        </span>
+        <span className="watch-price">${money(watch.price)}</span>
         <span className="rarity-label" style={{ color: rarityColor }}>
           {rarityName}
         </span>
@@ -71,26 +77,28 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [opening, setOpening] = useState(false);
   const [rolling, setRolling] = useState(false);
+
   const [energy, setEnergy] = useState(0);
   const [balance, setBalance] = useState(0);
   const [activeTab, setActiveTab] = useState('cases');
+
   const [collection, setCollection] = useState([]);
-  const [result, setResult] = useState(null);
+  const [batchResults, setBatchResults] = useState([]);
+  const [keepIds, setKeepIds] = useState([]);
+
+  const [batchExpanded, setBatchExpanded] = useState(true);
+  const [featuredWatch, setFeaturedWatch] = useState(null);
+
+  const [selectedCount, setSelectedCount] = useState(1);
   const [error, setError] = useState('');
-  const [position, setPosition] = useState(0);
+  const [saleLoading, setSaleLoading] = useState(false);
 
-  const [reelItems, setReelItems] = useState(() =>
-    Array.from(
-      { length: 40 },
-      (_, index) => previewWatches[index % previewWatches.length]
-    )
-  );
-
+  const [reelItems, setReelItems] = useState([]);
   const [winnerIndex, setWinnerIndex] = useState(35);
+  const [position, setPosition] = useState(0);
 
   const trackRef = useRef(null);
   const winnerRef = useRef(null);
-
   const telegram = window.Telegram?.WebApp;
   const tgUser = telegram?.initDataUnsafe?.user;
 
@@ -123,7 +131,7 @@ export default function App() {
         setEnergy(currentPlayer.energy ?? 0);
         setBalance(currentPlayer.balance ?? 0);
       } catch (err) {
-        setError(err.message || 'Не удалось подключиться к серверу');
+        setError(err.message || 'Ошибка подключения');
       } finally {
         setLoading(false);
       }
@@ -135,41 +143,39 @@ export default function App() {
   useEffect(() => {
     if (!rolling || !reelItems.length) return;
 
-    const timerId = window.setTimeout(() => {
+    const timer = setTimeout(() => {
       setRolling(false);
-      setResult(reelItems[winnerIndex]);
+      setBatchResults(reelItems.filter((_, index) => index === winnerIndex));
     }, 5300);
 
-    const frameId = requestAnimationFrame(() => {
-      if (!trackRef.current || !winnerRef.current) {
-        setRolling(false);
-        return;
-      }
-
-      const track = trackRef.current;
-      const winner = winnerRef.current;
+    const frame = requestAnimationFrame(() => {
+      if (!trackRef.current || !winnerRef.current) return;
 
       const target =
-        winner.offsetLeft -
-        track.parentElement.offsetWidth / 2 +
-        winner.offsetWidth / 2;
+        winnerRef.current.offsetLeft -
+        trackRef.current.parentElement.offsetWidth / 2 +
+        winnerRef.current.offsetWidth / 2;
 
       setPosition(-target);
     });
 
     return () => {
-      cancelAnimationFrame(frameId);
-      clearTimeout(timerId);
+      clearTimeout(timer);
+      cancelAnimationFrame(frame);
     };
   }, [rolling, reelItems, winnerIndex]);
 
-  const openCase = async () => {
-    if (opening || rolling || energy < 1) return;
+  const openCases = async () => {
+    if (opening || rolling || batchResults.length > 0) return;
+
+    if (energy < selectedCount) {
+      setError('Недостаточно энергии для такого количества открытий');
+      return;
+    }
 
     setOpening(true);
     setError('');
-    setResult(null);
-    setRolling(false);
+    setFeaturedWatch(null);
     setPosition(0);
 
     try {
@@ -177,56 +183,136 @@ export default function App() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          initData: telegram?.initData
+          initData: telegram?.initData,
+          count: selectedCount
         })
       });
 
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || 'Не удалось открыть кейс');
+        throw new Error(data.message || data.error || 'Ошибка открытия');
       }
 
-      const watch = data.watch || data.result?.watch;
-      const updatedPlayer = data.player || data.result?.player;
-
-      if (!watch) {
-        throw new Error('Сервер не вернул найденные часы');
+      if (!Array.isArray(data.watches) || data.watches.length !== selectedCount) {
+        throw new Error('Сервер вернул некорректный результат');
       }
 
-      if (updatedPlayer) {
-        setPlayer(updatedPlayer);
-        setEnergy(updatedPlayer.energy ?? Math.max(0, energy - 1));
-        setBalance(updatedPlayer.balance ?? balance);
-      } else {
-        setEnergy(value => Math.max(0, value - 1));
-      }
+      setEnergy(data.player?.energy ?? Math.max(0, energy - selectedCount));
+      setBalance(data.player?.balance ?? balance);
+      setPlayer(data.player || player);
 
-      const winningPosition = 35;
+      setKeepIds(data.watches.map(watch => String(watch.id)));
+      setBatchResults(data.watches);
+      setBatchExpanded(true);
+      setOpening(false);
+    } catch (err) {
+      setError(err.message || 'Не удалось открыть кейсы');
+      setOpening(false);
+    }
+  };
 
-      const items = Array.from({ length: 40 }, () =>
-        previewWatches[
-          Math.floor(Math.random() * previewWatches.length)
-        ]
+  const toggleKeep = id => {
+    const key = String(id);
+
+    setKeepIds(current =>
+      current.includes(key)
+        ? current.filter(item => item !== key)
+        : [...current, key]
+    );
+  };
+
+  const sellWatches = async ids => {
+    if (!ids.length) return null;
+
+    const response = await fetch(`${API_URL}/api/game/sell-watches`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        initData: telegram?.initData,
+        watchIds: ids
+      })
+    });
+
+    const data = await response.json();
+
+    if (!response.ok || !data.ok) {
+      throw new Error(data.message || 'Не удалось продать часы');
+    }
+
+    setBalance(data.balance);
+    return data;
+  };
+
+  const finishBatch = async () => {
+    if (saleLoading || batchResults.length === 0) return;
+
+    setSaleLoading(true);
+    setError('');
+
+    try {
+      const kept = batchResults.filter(watch =>
+        keepIds.includes(String(watch.id))
       );
 
-      items[winningPosition] = watch;
+      const sold = batchResults.filter(watch =>
+        !keepIds.includes(String(watch.id))
+      );
 
-      setCollection(current => [watch, ...current]);
-      setWinnerIndex(winningPosition);
-      setReelItems(items);
-      setPosition(0);
+      if (sold.length) {
+        await sellWatches(sold.map(watch => String(watch.id)));
+      }
 
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          setOpening(false);
-          setRolling(true);
-        });
-      });
+      if (kept.length === 0) {
+        setBatchResults([]);
+        setKeepIds([]);
+        setFeaturedWatch(null);
+        return;
+      }
+
+      const sorted = [...kept].sort(
+        (a, b) => Number(b.price) - Number(a.price)
+      );
+
+      const best = sorted[0];
+      const otherKept = sorted.slice(1);
+
+      setCollection(current => [
+        ...otherKept,
+        ...current
+      ]);
+
+      setFeaturedWatch(best);
+      setBatchResults([]);
+      setKeepIds([]);
+      setBatchExpanded(false);
     } catch (err) {
-      setOpening(false);
-      setRolling(false);
-      setError(err.message || 'Ошибка открытия');
+      setError(err.message || 'Ошибка завершения открытия');
+    } finally {
+      setSaleLoading(false);
+    }
+  };
+
+  const addFeaturedToCollection = () => {
+    if (!featuredWatch) return;
+
+    setCollection(current => [featuredWatch, ...current]);
+    setFeaturedWatch(null);
+  };
+
+  const sellFeatured = async () => {
+    if (!featuredWatch || saleLoading) return;
+
+    setSaleLoading(true);
+    setError('');
+
+    try {
+      await sellWatches([String(featuredWatch.id)]);
+      setFeaturedWatch(null);
+    } catch (err) {
+      setError(err.message || 'Не удалось продать часы');
+    } finally {
+      setSaleLoading(false);
     }
   };
 
@@ -237,6 +323,15 @@ export default function App() {
     { id: 'shop', label: 'Магазин', icon: Lock },
     { id: 'profile', label: 'Профиль', icon: User }
   ];
+
+  const keptTotal = batchResults
+    .filter(watch => keepIds.includes(String(watch.id)))
+    .reduce((sum, watch) => sum + Number(watch.price || 0), 0);
+
+  const batchTotal = batchResults.reduce(
+    (sum, watch) => sum + Number(watch.price || 0),
+    0
+  );
 
   if (loading) {
     return (
@@ -251,10 +346,7 @@ export default function App() {
   return (
     <main className="app">
       <header className="topbar">
-        <button
-          className="brand"
-          onClick={() => setActiveTab('cases')}
-        >
+        <button className="brand" onClick={() => setActiveTab('cases')}>
           VAULT<span>.</span>
         </button>
 
@@ -266,13 +358,10 @@ export default function App() {
 
           <div className="stat balance">
             <span className="coin">$</span>
-            <strong>{Number(balance).toLocaleString('en-US')}</strong>
+            <strong>{money(balance)}</strong>
           </div>
 
-          <button
-            className="avatar"
-            onClick={() => setActiveTab('profile')}
-          >
+          <button className="avatar" onClick={() => setActiveTab('profile')}>
             {(tgUser?.first_name || 'V').slice(0, 1).toUpperCase()}
           </button>
         </div>
@@ -295,115 +384,173 @@ export default function App() {
             <p>Откройте кейс и найдите следующие часы.</p>
           </div>
 
-          <div className="case-display">
-            <div className="case-glow" />
-            <WatchArt large />
-            <div className="case-caption">
-              <span>VAULT COLLECTION</span>
-              <strong>CLASSIC CASE</strong>
-            </div>
-          </div>
-
-          <div className="reel-section">
-            <div className="reel-heading">
-              <span>ЛЕНТА НАХОДОК</span>
-              <span className="reel-status">
-                {rolling ? 'ПОИСК...' : 'ГОТОВО К ОТКРЫТИЮ'}
-              </span>
-            </div>
-
-            <div className="reel-window">
-              <div className="reel-pointer" />
-
-              <div
-                className={`reel-track ${rolling ? 'rolling' : ''}`}
-                ref={trackRef}
+          {featuredWatch ? (
+            <div className="featured-result">
+              <span className="eyebrow">ЛУЧШАЯ НАХОДКА</span>
+              <div className="featured-art">
+                <WatchArt large />
+              </div>
+              <span className="watch-brand">{featuredWatch.brand}</span>
+              <h2>{featuredWatch.name}</h2>
+              <strong className="featured-price">
+                ${money(featuredWatch.price)}
+              </strong>
+              <span
+                className="rarity-label"
                 style={{
-                  transform: `translateX(${position}px)`
+                  color: rarity[featuredWatch.rarity]?.[1] || '#999'
                 }}
               >
-                {reelItems.map((watch, index) => (
-                  <div
-                    className="reel-item"
-                    key={`${index}-${watch.name}`}
-                    ref={index === winnerIndex ? winnerRef : null}
-                  >
-                    <WatchArt />
-                    <span>{watch.brand}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <div className="opening-controls">
-            <div className="energy-info">
-              <span>
-                <Zap size={14} /> ЭНЕРГИЯ
+                {rarity[featuredWatch.rarity]?.[0] || 'ОБЫЧНЫЕ'}
               </span>
-              <strong>{energy} / 50</strong>
-            </div>
 
-            <button
-              className="open-button"
-              onClick={openCase}
-              disabled={opening || rolling || energy < 1}
-            >
-              {opening ? (
-                <>
-                  <RefreshCw size={17} className="spin" />
-                  ОТКРЫВАЕМ...
-                </>
-              ) : rolling ? (
-                'ПОИСК ЧАСОВ...'
-              ) : (
-                'ОТКРЫТЬ КЕЙС'
-              )}
-            </button>
-
-            <p className="case-note">
-              Одно открытие расходует 1 единицу энергии
-            </p>
-          </div>
-
-          {result && (
-            <div className="result-overlay">
-              <div className="result-modal">
+              <div className="featured-actions">
                 <button
-                  className="close-result"
-                  onClick={() => setResult(null)}
+                  className="open-button"
+                  onClick={addFeaturedToCollection}
                 >
-                  <X size={19} />
+                  <Package size={16} />
+                  В КОЛЛЕКЦИЮ
                 </button>
 
-                <span className="eyebrow">НОВАЯ НАХОДКА</span>
+                <button
+                  className="sell-button"
+                  onClick={sellFeatured}
+                  disabled={saleLoading}
+                >
+                  <Coins size={16} />
+                  {saleLoading ? 'ПРОДАЖА...' : `ПРОДАТЬ ЗА $${money(featuredWatch.price)}`}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="case-display">
+                <div className="case-glow" />
+                <WatchArt large />
+                <div className="case-caption">
+                  <span>VAULT COLLECTION</span>
+                  <strong>CLASSIC CASE</strong>
+                </div>
+              </div>
 
-                <div className="result-watch">
-                  <WatchArt large />
+              <div className="opening-controls">
+                <div className="energy-info">
+                  <span><Zap size={14} /> ЭНЕРГИЯ</span>
+                  <strong>{energy} / 50</strong>
                 </div>
 
-                <h2>{result.name}</h2>
-                <p className="result-brand">{result.brand}</p>
-
-                <strong className="result-price">
-                  ${Number(result.price || 0).toLocaleString('en-US')}
-                </strong>
-
-                <span
-                  className="result-rarity"
-                  style={{
-                    color: rarity[result.rarity]?.[1] || '#999'
-                  }}
-                >
-                  {rarity[result.rarity]?.[0] || 'ОБЫЧНЫЕ'}
-                </span>
+                <div className="quantity-selector">
+                  {[1, 3, 5, 10].map(count => (
+                    <button
+                      key={count}
+                      className={selectedCount === count ? 'selected' : ''}
+                      onClick={() => setSelectedCount(count)}
+                      disabled={opening || rolling || batchResults.length > 0}
+                    >
+                      {count}x
+                    </button>
+                  ))}
+                </div>
 
                 <button
                   className="open-button"
-                  onClick={() => setResult(null)}
+                  onClick={openCases}
+                  disabled={opening || rolling || energy < selectedCount}
                 >
-                  ПРОДОЛЖИТЬ
+                  {opening ? (
+                    <>
+                      <RefreshCw size={17} className="spin" />
+                      ОТКРЫВАЕМ...
+                    </>
+                  ) : (
+                    `ОТКРЫТЬ ${selectedCount} КЕЙС${selectedCount === 1 ? '' : ''}`
+                  )}
                 </button>
+
+                <p className="case-note">
+                  {selectedCount} {selectedCount === 1 ? 'кейс' : 'кейса'} ·
+                  расход энергии: {selectedCount}
+                </p>
+              </div>
+            </>
+          )}
+
+          {batchResults.length > 0 && (
+            <div className="batch-panel">
+              <div className="batch-header">
+                <div>
+                  <span className="eyebrow">ВАШИ НАХОДКИ</span>
+                  <h2>Открыто часов: {batchResults.length}</h2>
+                </div>
+
+                <button
+                  className="collapse-button"
+                  onClick={() => setBatchExpanded(value => !value)}
+                >
+                  {batchExpanded ? <ChevronUp /> : <ChevronDown />}
+                </button>
+              </div>
+
+              <div className="batch-summary">
+                <span>Общая стоимость</span>
+                <strong>${money(batchTotal)}</strong>
+              </div>
+
+              {batchExpanded && (
+                <div className="batch-list">
+                  {batchResults.map((watch, index) => {
+                    const id = String(watch.id);
+                    const checked = keepIds.includes(id);
+                    const color = rarity[watch.rarity]?.[1] || '#999';
+
+                    return (
+                      <div className="batch-watch" key={id || index}>
+                        <div className="batch-watch-art">
+                          <WatchArt />
+                        </div>
+
+                        <div className="batch-watch-info">
+                          <span className="watch-brand">{watch.brand}</span>
+                          <strong>{watch.name}</strong>
+                          <span style={{ color }}>
+                            {rarity[watch.rarity]?.[0] || 'ОБЫЧНЫЕ'}
+                          </span>
+                          <b>${money(watch.price)}</b>
+                        </div>
+
+                        <button
+                          className={`keep-button ${checked ? 'kept' : ''}`}
+                          onClick={() => toggleKeep(id)}
+                          aria-label={checked ? 'Убрать из коллекции' : 'Оставить в коллекции'}
+                        >
+                          {checked ? <Check size={18} /> : <Package size={18} />}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              <div className="batch-footer">
+                <div className="batch-keep-total">
+                  <span>Оставляете</span>
+                  <strong>${money(keptTotal)}</strong>
+                </div>
+
+                <button
+                  className="open-button"
+                  onClick={finishBatch}
+                  disabled={saleLoading}
+                >
+                  {saleLoading
+                    ? 'ОБРАБОТКА...'
+                    : `ПРОДАТЬ ОСТАЛЬНЫЕ И ОСТАВИТЬ ${keepIds.length}`}
+                </button>
+
+                <p className="case-note">
+                  Неотмеченные часы будут проданы, деньги поступят на баланс.
+                </p>
               </div>
             </div>
           )}
@@ -414,15 +561,13 @@ export default function App() {
         <section className="content-screen">
           <span className="eyebrow">ВАШИ НАХОДКИ</span>
           <h1>Коллекция</h1>
-          <p className="muted">
-            Найдено часов: {collection.length}
-          </p>
+          <p className="muted">Сохранено часов: {collection.length}</p>
 
           {collection.length === 0 ? (
             <div className="empty-state">
               <Package size={35} />
               <strong>Коллекция пока пуста</strong>
-              <span>Откройте первый кейс, чтобы найти часы.</span>
+              <span>Оставьте часы после открытия кейса.</span>
             </div>
           ) : (
             <div className="collection-grid">
@@ -441,13 +586,9 @@ export default function App() {
         <section className="content-screen">
           <span className="eyebrow">ТОРГОВАЯ ПЛОЩАДКА</span>
           <h1>Аукцион</h1>
-
           <div className="empty-state">
             <Gavel size={35} />
             <strong>Аукцион скоро откроется</strong>
-            <span>
-              Здесь появятся предложения других коллекционеров.
-            </span>
           </div>
         </section>
       )}
@@ -456,13 +597,9 @@ export default function App() {
         <section className="content-screen">
           <span className="eyebrow">VAULT STORE</span>
           <h1>Магазин</h1>
-
           <div className="empty-state">
             <Gift size={35} />
             <strong>Магазин готовится к открытию</strong>
-            <span>
-              Здесь появятся предметы и оформление профиля.
-            </span>
           </div>
         </section>
       )}
@@ -470,29 +607,24 @@ export default function App() {
       {activeTab === 'profile' && (
         <section className="content-screen profile-screen">
           <span className="eyebrow">ЛИЧНОЕ ДЕЛО</span>
-
           <div className="profile-avatar">
             {(tgUser?.first_name || 'V').slice(0, 1).toUpperCase()}
           </div>
 
           <h1>{tgUser?.first_name || 'Коллекционер'}</h1>
-          <p className="muted">
-            @{tgUser?.username || 'vault_user'}
-          </p>
+          <p className="muted">@{tgUser?.username || 'vault_user'}</p>
 
           <div className="profile-stats">
             <div>
               <strong>{player?.level ?? 1}</strong>
               <span>Уровень</span>
             </div>
-
             <div>
               <strong>{collection.length}</strong>
               <span>Часы</span>
             </div>
-
             <div>
-              <strong>{Number(balance).toLocaleString('en-US')}</strong>
+              <strong>{money(balance)}</strong>
               <span>Баланс</span>
             </div>
           </div>
@@ -501,7 +633,6 @@ export default function App() {
             <span>Энергия</span>
             <strong>{energy} / 50</strong>
           </div>
-
           <div className="profile-row">
             <span>Опыт</span>
             <strong>{player?.experience ?? 0} XP</strong>

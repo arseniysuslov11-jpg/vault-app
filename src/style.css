@@ -928,3 +928,141 @@ button {
     padding: 8px;
   }
 }
+/* VAULT ROULETTE */
+.roulette-panel {
+  width: 100%;
+  margin: 22px 0;
+  padding: 18px;
+  background: #101010;
+  border: 1px solid #292929;
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.roulette-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-bottom: 18px;
+}
+
+.roulette-heading strong {
+  font-size: 17px;
+}
+
+.roulette-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  gap: 12px;
+}
+
+.roulette-grid.many-lanes {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.roulette-lane {
+  position: relative;
+  min-width: 0;
+  padding-top: 8px;
+}
+
+.roulette-window {
+  height: 84px;
+  overflow: hidden;
+  position: relative;
+  border: 1px solid #49402d;
+  border-radius: 10px;
+  background: #080808;
+}
+
+.roulette-track {
+  display: flex;
+  flex-direction: column;
+  animation: vault-reel-spin 5s cubic-bezier(.08, .72, .08, 1) forwards;
+}
+
+.roulette-item {
+  flex: 0 0 84px;
+  height: 84px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px;
+  margin-bottom: 8px;
+  background: #151515;
+  border-bottom: 1px solid #292929;
+}
+
+.roulette-winner {
+  background: #252014;
+  border: 1px solid #b69a5c;
+}
+
+.roulette-watch {
+  width: 48px;
+  height: 65px;
+  flex: 0 0 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.roulette-watch-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.roulette-watch-info span {
+  color: #b69a5c;
+  font-size: 9px;
+  letter-spacing: 1px;
+}
+
+.roulette-watch-info strong {
+  font-size: 10px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.roulette-pointer {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  background: #d5b66c;
+  transform: translateX(-50%) rotate(45deg);
+}
+
+.roulette-number {
+  display: block;
+  margin-top: 6px;
+  color: #777;
+  font-size: 10px;
+  text-align: center;
+}
+
+@keyframes vault-reel-spin {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-736px);
+  }
+}
+
+@media (max-width: 380px) {
+  .roulette-panel {
+    padding: 12px;
+  }
+
+  .roulette-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+}

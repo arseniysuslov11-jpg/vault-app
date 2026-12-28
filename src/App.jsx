@@ -1,8 +1,6 @@
-
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Zap, User, Package, Clock3, Gavel, Gift,
-  CheckSquare, Users, X, Lock, RefreshCw
+  Zap, User, Package, Gavel, Gift, X, Lock, RefreshCw
 } from 'lucide-react';
 import './style.css';
 
@@ -48,18 +46,18 @@ function WatchArt({ large = false }) {
   );
 }
 
-function WatchCard({ watch, compact = false }) {
+function WatchCard({ watch }) {
   const [rarityName, rarityColor] = rarity[watch.rarity] || rarity.common;
 
   return (
-    <div className={`watch-card ${compact ? 'compact' : ''}`}>
-      <div className="watch-card-art">
-        <WatchArt />
-      </div>
+    <div className="watch-card">
+      <div className="watch-card-art"><WatchArt /></div>
       <div className="watch-card-info">
         <span className="watch-brand">{watch.brand}</span>
         <strong>{watch.name}</strong>
-        <span className="watch-price">${Number(watch.price || 0).toLocaleString('en-US')}</span>
+        <span className="watch-price">
+          ${Number(watch.price || 0).toLocaleString('en-US')}
+        </span>
         <span className="rarity-label" style={{ color: rarityColor }}>
           {rarityName}
         </span>
@@ -81,6 +79,15 @@ export default function App() {
   const [error, setError] = useState('');
   const [position, setPosition] = useState(0);
 
+  const [reelItems, setReelItems] = useState(() =>
+    Array.from(
+      { length: 40 },
+      (_, index) => previewWatches[index % previewWatches.length]
+    )
+  );
+
+  const [winnerIndex, setWinnerIndex] = useState(35);
+
   const trackRef = useRef(null);
   const winnerRef = useRef(null);
 
@@ -95,7 +102,6 @@ export default function App() {
       try {
         if (!telegram?.initData) {
           setError('Открой VAULT через Telegram');
-          setLoading(false);
           return;
         }
 
@@ -112,6 +118,7 @@ export default function App() {
         }
 
         const currentPlayer = data.player || data;
+
         setPlayer(currentPlayer);
         setEnergy(currentPlayer.energy ?? 0);
         setBalance(currentPlayer.balance ?? 0);
@@ -125,18 +132,53 @@ export default function App() {
     authenticate();
   }, []);
 
+  useEffect(() => {
+    if (!rolling || !reelItems.length) return;
+
+    const timerId = window.setTimeout(() => {
+      setRolling(false);
+      setResult(reelItems[winnerIndex]);
+    }, 5300);
+
+    const frameId = requestAnimationFrame(() => {
+      if (!trackRef.current || !winnerRef.current) {
+        setRolling(false);
+        return;
+      }
+
+      const track = trackRef.current;
+      const winner = winnerRef.current;
+
+      const target =
+        winner.offsetLeft -
+        track.parentElement.offsetWidth / 2 +
+        winner.offsetWidth / 2;
+
+      setPosition(-target);
+    });
+
+    return () => {
+      cancelAnimationFrame(frameId);
+      clearTimeout(timerId);
+    };
+  }, [rolling, reelItems, winnerIndex]);
+
   const openCase = async () => {
     if (opening || rolling || energy < 1) return;
 
     setOpening(true);
     setError('');
     setResult(null);
+    setRolling(false);
+    setPosition(0);
 
     try {
       const response = await fetch(`${API_URL}/api/game/open-case`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ initData: telegram.initData })
+        body: JSON.stringify({
+          initData: telegram?.initData
+        })
       });
 
       const data = await response.json();
@@ -154,41 +196,36 @@ export default function App() {
 
       if (updatedPlayer) {
         setPlayer(updatedPlayer);
-        setEnergy(updatedPlayer.energy ?? energy - 1);
+        setEnergy(updatedPlayer.energy ?? Math.max(0, energy - 1));
         setBalance(updatedPlayer.balance ?? balance);
       } else {
         setEnergy(value => Math.max(0, value - 1));
       }
 
-      const items = Array.from({ length: 30 }, () => {
-        return previewWatches[Math.floor(Math.random() * previewWatches.length)];
-      });
+      const winningPosition = 35;
 
-      items[25] = watch;
+      const items = Array.from({ length: 40 }, () =>
+        previewWatches[
+          Math.floor(Math.random() * previewWatches.length)
+        ]
+      );
+
+      items[winningPosition] = watch;
 
       setCollection(current => [watch, ...current]);
-      setRolling(true);
-      setOpening(false);
+      setWinnerIndex(winningPosition);
+      setReelItems(items);
+      setPosition(0);
 
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
-          if (!trackRef.current || !winnerRef.current) return;
-
-          const track = trackRef.current;
-          const winner = winnerRef.current;
-          const target = winner.offsetLeft - (track.parentElement.offsetWidth / 2) + (winner.offsetWidth / 2);
-
-          setPosition(-target);
+          setOpening(false);
+          setRolling(true);
         });
       });
-
-      setTimeout(() => {
-        setRolling(false);
-        setResult(watch);
-      }, 5200);
-
     } catch (err) {
       setOpening(false);
+      setRolling(false);
       setError(err.message || 'Ошибка открытия');
     }
   };
@@ -214,7 +251,10 @@ export default function App() {
   return (
     <main className="app">
       <header className="topbar">
-        <button className="brand" onClick={() => setActiveTab('cases')}>
+        <button
+          className="brand"
+          onClick={() => setActiveTab('cases')}
+        >
           VAULT<span>.</span>
         </button>
 
@@ -223,11 +263,16 @@ export default function App() {
             <Zap size={15} />
             <strong>{energy}</strong>
           </div>
+
           <div className="stat balance">
             <span className="coin">$</span>
             <strong>{Number(balance).toLocaleString('en-US')}</strong>
           </div>
-          <button className="avatar" onClick={() => setActiveTab('profile')}>
+
+          <button
+            className="avatar"
+            onClick={() => setActiveTab('profile')}
+          >
             {(tgUser?.first_name || 'V').slice(0, 1).toUpperCase()}
           </button>
         </div>
@@ -236,7 +281,9 @@ export default function App() {
       {error && (
         <div className="error-message">
           <span>{error}</span>
-          <button onClick={() => setError('')}><X size={15} /></button>
+          <button onClick={() => setError('')}>
+            <X size={15} />
+          </button>
         </div>
       )}
 
@@ -267,69 +314,94 @@ export default function App() {
 
             <div className="reel-window">
               <div className="reel-pointer" />
+
               <div
                 className={`reel-track ${rolling ? 'rolling' : ''}`}
                 ref={trackRef}
-                style={{ transform: `translateX(${position}px)` }}
+                style={{
+                  transform: `translateX(${position}px)`
+                }}
               >
-                {Array.from({ length: 30 }, (_, index) => {
-                  const watch = previewWatches[index % previewWatches.length];
-                  return (
-                    <div
-                      className="reel-item"
-                      key={index}
-                      ref={index === 25 ? winnerRef : null}
-                    >
-                      <WatchArt />
-                      <span>{watch.brand}</span>
-                    </div>
-                  );
-                })}
+                {reelItems.map((watch, index) => (
+                  <div
+                    className="reel-item"
+                    key={`${index}-${watch.name}`}
+                    ref={index === winnerIndex ? winnerRef : null}
+                  >
+                    <WatchArt />
+                    <span>{watch.brand}</span>
+                  </div>
+                ))}
               </div>
             </div>
           </div>
 
           <div className="opening-controls">
             <div className="energy-info">
-              <span><Zap size={14} /> ЭНЕРГИЯ</span>
+              <span>
+                <Zap size={14} /> ЭНЕРГИЯ
+              </span>
               <strong>{energy} / 50</strong>
             </div>
+
             <button
               className="open-button"
               onClick={openCase}
               disabled={opening || rolling || energy < 1}
             >
               {opening ? (
-                <><RefreshCw size={17} className="spin" /> ОТКРЫВАЕМ...</>
+                <>
+                  <RefreshCw size={17} className="spin" />
+                  ОТКРЫВАЕМ...
+                </>
               ) : rolling ? (
                 'ПОИСК ЧАСОВ...'
               ) : (
                 'ОТКРЫТЬ КЕЙС'
               )}
             </button>
-            <p className="case-note">Одно открытие расходует 1 единицу энергии</p>
+
+            <p className="case-note">
+              Одно открытие расходует 1 единицу энергии
+            </p>
           </div>
 
           {result && (
             <div className="result-overlay">
               <div className="result-modal">
-                <button className="close-result" onClick={() => setResult(null)}>
+                <button
+                  className="close-result"
+                  onClick={() => setResult(null)}
+                >
                   <X size={19} />
                 </button>
+
                 <span className="eyebrow">НОВАЯ НАХОДКА</span>
-                <div className="result-watch"><WatchArt large /></div>
+
+                <div className="result-watch">
+                  <WatchArt large />
+                </div>
+
                 <h2>{result.name}</h2>
                 <p className="result-brand">{result.brand}</p>
+
                 <strong className="result-price">
                   ${Number(result.price || 0).toLocaleString('en-US')}
                 </strong>
+
                 <span
                   className="result-rarity"
-                  style={{ color: rarity[result.rarity]?.[1] || '#999' }}
+                  style={{
+                    color: rarity[result.rarity]?.[1] || '#999'
+                  }}
                 >
                   {rarity[result.rarity]?.[0] || 'ОБЫЧНЫЕ'}
                 </span>
-                <button className="open-button" onClick={() => setResult(null)}>
+
+                <button
+                  className="open-button"
+                  onClick={() => setResult(null)}
+                >
                   ПРОДОЛЖИТЬ
                 </button>
               </div>
@@ -342,7 +414,10 @@ export default function App() {
         <section className="content-screen">
           <span className="eyebrow">ВАШИ НАХОДКИ</span>
           <h1>Коллекция</h1>
-          <p className="muted">Найдено часов: {collection.length}</p>
+          <p className="muted">
+            Найдено часов: {collection.length}
+          </p>
+
           {collection.length === 0 ? (
             <div className="empty-state">
               <Package size={35} />
@@ -352,7 +427,10 @@ export default function App() {
           ) : (
             <div className="collection-grid">
               {collection.map((watch, index) => (
-                <WatchCard watch={watch} key={watch.id || index} />
+                <WatchCard
+                  watch={watch}
+                  key={watch.id || `${watch.name}-${index}`}
+                />
               ))}
             </div>
           )}
@@ -363,10 +441,13 @@ export default function App() {
         <section className="content-screen">
           <span className="eyebrow">ТОРГОВАЯ ПЛОЩАДКА</span>
           <h1>Аукцион</h1>
+
           <div className="empty-state">
             <Gavel size={35} />
             <strong>Аукцион скоро откроется</strong>
-            <span>Здесь появятся предложения других коллекционеров.</span>
+            <span>
+              Здесь появятся предложения других коллекционеров.
+            </span>
           </div>
         </section>
       )}
@@ -375,10 +456,13 @@ export default function App() {
         <section className="content-screen">
           <span className="eyebrow">VAULT STORE</span>
           <h1>Магазин</h1>
+
           <div className="empty-state">
             <Gift size={35} />
             <strong>Магазин готовится к открытию</strong>
-            <span>Здесь появятся предметы и оформление профиля.</span>
+            <span>
+              Здесь появятся предметы и оформление профиля.
+            </span>
           </div>
         </section>
       )}
@@ -386,22 +470,38 @@ export default function App() {
       {activeTab === 'profile' && (
         <section className="content-screen profile-screen">
           <span className="eyebrow">ЛИЧНОЕ ДЕЛО</span>
+
           <div className="profile-avatar">
             {(tgUser?.first_name || 'V').slice(0, 1).toUpperCase()}
           </div>
+
           <h1>{tgUser?.first_name || 'Коллекционер'}</h1>
-          <p className="muted">@{tgUser?.username || 'vault_user'}</p>
+          <p className="muted">
+            @{tgUser?.username || 'vault_user'}
+          </p>
 
           <div className="profile-stats">
-            <div><strong>{player?.level ?? 1}</strong><span>Уровень</span></div>
-            <div><strong>{collection.length}</strong><span>Часы</span></div>
-            <div><strong>{Number(balance).toLocaleString('en-US')}</strong><span>Баланс</span></div>
+            <div>
+              <strong>{player?.level ?? 1}</strong>
+              <span>Уровень</span>
+            </div>
+
+            <div>
+              <strong>{collection.length}</strong>
+              <span>Часы</span>
+            </div>
+
+            <div>
+              <strong>{Number(balance).toLocaleString('en-US')}</strong>
+              <span>Баланс</span>
+            </div>
           </div>
 
           <div className="profile-row">
             <span>Энергия</span>
             <strong>{energy} / 50</strong>
           </div>
+
           <div className="profile-row">
             <span>Опыт</span>
             <strong>{player?.experience ?? 0} XP</strong>
@@ -412,6 +512,7 @@ export default function App() {
       <nav className="bottom-nav">
         {tabs.map(tab => {
           const Icon = tab.icon;
+
           return (
             <button
               key={tab.id}

@@ -1331,3 +1331,93 @@ button {
     transform: translateY(-15px);
   }
 }
+/* VAULT: результат открытия одного кейса */
+
+.batch-active {
+  min-height: calc(100dvh - 135px);
+  padding-top: 0 !important;
+  padding-bottom: 20px;
+  justify-content: center;
+}
+
+.batch-active > .section-heading,
+.batch-active > .case-display,
+.batch-active > .opening-controls {
+  display: none !important;
+}
+
+.batch-active .batch-panel {
+  width: 100%;
+  margin: 0 auto;
+  padding: 18px;
+  transform: translateY(-18px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.batch-active .batch-header {
+  justify-content: center;
+  text-align: center;
+}
+
+.batch-active .batch-header > button {
+  position: absolute;
+  right: 12px;
+}
+
+.batch-active .batch-summary {
+  justify-content: center;
+  gap: 12px;
+}
+
+.batch-active .batch-footer {
+  width: 100%;
+  margin-top: 20px;
+}
+
+.batch-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+}
+
+.batch-actions button {
+  width: 100%;
+  min-height: 54px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+
+.batch-actions .open-button {
+  background: linear-gradient(110deg, #b69c65, #806b43);
+  color: #11110e;
+}
+
+.batch-actions .sell-button {
+  background: #171610;
+  border: 1px solid #b39a65;
+  color: #d7bd85;
+}
+
+.batch-actions button:disabled {
+  opacity: .5;
+}
+
+@media (max-height: 720px) {
+  .batch-active .batch-panel {
+    transform: translateY(-8px);
+    padding: 14px;
+  }
+
+  .batch-actions button {
+    min-height: 48px;
+  }
+}
